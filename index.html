@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif 3. Sınıf Türkçe Testi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #3D5A6C; /* Koyu Mavi-Gri Arka Plan */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .chalkboard {
+            width: 100%;
+            max-width: 600px;
+            background-color: #2c5c46; /* Tebeşir Tahtası Yeşili */
+            border: 15px solid #8B4513; /* Ahşap Çerçeve */
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.6);
+            color: #FDF5E6; /* Tebeşir Rengi */
+            text-shadow: 1px 1px 1px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px dashed rgba(253, 245, 230, 0.5);
+        }
+
+        #lives, #question-counter {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        
+        #question-area {
+            text-align: left;
+        }
+
+        #question-text {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 2rem;
+            min-height: 100px;
+        }
+
+        .options-container {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .option-btn {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 12px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 10px rgba(0,0,0,0.4);
+        }
+        
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .option-btn.correct {
+            background-color: #28a745 !important;
+        }
+
+        .option-btn.wrong {
+            background-color: #dc3545 !important;
+        }
+
+        .feedback-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 5rem;
+            font-weight: 700;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .feedback-overlay.show {
+            opacity: 1;
+        }
+
+        .start-btn, #restart-btn {
+            background-color: #ffc107;
+            color: #333;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+            margin-top: 1rem;
+        }
+        .start-btn:hover, #restart-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        #stars {
+            font-size: 4rem;
+            margin: 1rem 0;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="chalkboard">
+        <h1 class="text-4xl font-bold mb-4">3. Sınıf Türkçe Testi</h1>
+        <p class="text-xl mb-6">Hazır olduğunda teste başla!</p>
+        <button id="start-btn" class="start-btn">Teste Başla</button>
+    </div>
+
+    <div id="quiz-container" class="chalkboard hidden">
+        <div class="header">
+            <div id="lives"></div>
+            <div id="question-counter"></div>
+        </div>
+        <div id="question-area">
+            <p id="question-text"></p>
+            <div id="options-container" class="options-container"></div>
+        </div>
+    </div>
+
+    <div id="feedback-overlay" class="feedback-overlay"></div>
+
+    <div id="result-modal" class="chalkboard hidden">
+        <h2 id="result-title" class="text-4xl font-bold mb-4">Test Bitti!</h2>
+        <p id="result-stats" class="text-2xl mb-4"></p>
+        <div id="stars"></div>
+        <button id="restart-btn">Yeniden Başla</button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const questions = [
+                { question: '"Yurt" kelimesinin eş anlamlısı (anlamdaşı) aşağıdakilerden hangisidir?', options: ['Okul', 'Vatan', 'Bayrak'], answer: 1 },
+                { question: 'Aşağıdaki kelime çiftlerinden hangisi birbirinin zıt (karşıt) anlamlısıdır?', options: ['Islak - Nemli', 'Hediye - Armağan', 'İleri - Geri'], answer: 2 },
+                { question: '"Kedi, Köpek, Kuş" kelimeleri sözlük sırasına göre nasıl sıralanır?', options: ['Kuş, Köpek, Kedi', 'Kedi, Köpek, Kuş', 'Kedi, Kuş, Köpek'], answer: 1 },
+                { question: 'Aşağıdaki cümlelerden hangisi kurallı bir cümle değildir (devrik cümledir)?', options: ['Annem markete gitti.', 'Babam arabayı yıkadı.', 'Geldi sonunda beklenen misafir.'], answer: 2 },
+                { question: '"Dedem dün bize geldi." cümlesinin soru hali hangisidir?', options: ['Dedem dün bize gelmedi.', 'Dedem dün bize geldi mi?', 'Dedem dün bize neden geldi?'], answer: 1 },
+                { question: '"Of( ) bu sıcakta dışarı mı çıkılır( )" cümlesinde parantez ile gösterilen yerlere sırasıyla hangi noktalama işaretleri gelmelidir?', options: ['( . ) ( ? )', '( , ) ( ? )', '( ! ) ( . )'], answer: 1 },
+                { question: 'Hangi cümlenin yazımı doğrudur?', options: ["dayım ahmet yarın gelecek.", "Köpeğim karabaş'ı çok seviyorum.", "Atatürk, 23 Nisan'ı çocuklara armağan etti."], answer: 2 },
+                { question: 'Aşağıdaki kelimelerden hangisinin tek başına bir anlamı yoktur?', options: ['Kalem', 'Masa', 'İle'], answer: 2 },
+                { question: 'Aşağıdaki kelimelerden hangisi eş sesli (sesteş) değildir?', options: ['Okul', 'Çay', 'Sal'], answer: 0 },
+                { question: 'Aşağıdaki sözcüklerden hangisi cins (tür) bir isimdir?', options: ['Tekir', 'Ankara', 'Gezegen'], answer: 2 },
+                { question: 'Aşağıdaki isimlerden hangisi topluluk ismidir?', options: ['Ordu', 'Askerler', 'Komutan'], answer: 0 },
+                { question: '"Yaşlı adam yavaşça yürüdü." cümlesinde varlığı niteleyen sözcük hangisidir?', options: ['Adam', 'Yaşlı', 'Yürüdü'], answer: 1 }
+            ];
+
+            const optionColors = ['#e74c3c', '#3498db', '#f1c40f'];
+
+            let currentQuestionIndex, score, lives;
+            
+            const startScreenEl = document.getElementById('start-screen');
+            const startBtnEl = document.getElementById('start-btn');
+            const quizContainerEl = document.getElementById('quiz-container');
+            const livesEl = document.getElementById('lives');
+            const questionCounterEl = document.getElementById('question-counter');
+            const questionTextEl = document.getElementById('question-text');
+            const optionsContainerEl = document.getElementById('options-container');
+            const feedbackOverlayEl = document.getElementById('feedback-overlay');
+            const resultModalEl = document.getElementById('result-modal');
+            const restartBtn = document.getElementById('restart-btn');
+
+            function initGame() {
+                currentQuestionIndex = 0;
+                score = 0;
+                lives = 4;
+                resultModalEl.classList.add('hidden');
+                startScreenEl.classList.add('hidden');
+                quizContainerEl.classList.remove('hidden');
+                updateLives();
+                loadQuestion();
+            }
+
+            function updateLives() {
+                livesEl.textContent = '❤️'.repeat(lives);
+            }
+
+            function loadQuestion() {
+                if (currentQuestionIndex >= questions.length || lives <= 0) {
+                    endGame();
+                    return;
+                }
+
+                const currentQuestion = questions[currentQuestionIndex];
+                questionCounterEl.textContent = `Soru ${currentQuestionIndex + 1}/${questions.length}`;
+                questionTextEl.textContent = currentQuestion.question;
+                optionsContainerEl.innerHTML = '';
+
+                currentQuestion.options.forEach((option, index) => {
+                    const button = document.createElement('button');
+                    button.textContent = option;
+                    button.classList.add('option-btn');
+                    button.style.backgroundColor = optionColors[index % optionColors.length];
+                    button.addEventListener('click', () => selectAnswer(index, button));
+                    optionsContainerEl.appendChild(button);
+                });
+            }
+
+            function selectAnswer(selectedIndex, selectedButton) {
+                const currentQuestion = questions[currentQuestionIndex];
+                const isCorrect = selectedIndex === currentQuestion.answer;
+                
+                const optionButtons = optionsContainerEl.querySelectorAll('.option-btn');
+                optionButtons.forEach(btn => btn.disabled = true);
+
+                if (isCorrect) {
+                    score++;
+                    selectedButton.classList.add('correct');
+                    showFeedback('DOĞRU!', '#2ecc71');
+                } else {
+                    lives--;
+                    updateLives();
+                    selectedButton.classList.add('wrong');
+                    optionButtons[currentQuestion.answer].classList.add('correct');
+                    showFeedback('YANLIŞ!', '#e74c3c');
+                }
+
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    loadQuestion();
+                }, 1500);
+            }
+
+            function showFeedback(message, color) {
+                feedbackOverlayEl.textContent = message;
+                feedbackOverlayEl.style.color = color;
+                feedbackOverlayEl.classList.add('show');
+                setTimeout(() => {
+                    feedbackOverlayEl.classList.remove('show');
+                }, 1000);
+            }
+
+            function endGame() {
+                quizContainerEl.classList.add('hidden');
+                resultModalEl.classList.remove('hidden');
+                
+                const resultStatsEl = document.getElementById('result-stats');
+                const starsEl = document.getElementById('stars');
+                const resultTitleEl = document.getElementById('result-title');
+                
+                resultStatsEl.textContent = `Doğru: ${score}, Yanlış: ${questions.length - score}`;
+
+                let starCount = 0;
+                if (score >= 10) {
+                    starCount = 3;
+                    resultTitleEl.textContent = 'Harika!';
+                } else if (score >= 6) {
+                    starCount = 2;
+                    resultTitleEl.textContent = 'Çok İyi!';
+                } else if (score >= 1) {
+                    starCount = 1;
+                    resultTitleEl.textContent = 'İyiydi!';
+                } else {
+                    starCount = 0;
+                    resultTitleEl.textContent = 'Tekrar Dene!';
+                }
+
+                starsEl.innerHTML = '⭐'.repeat(starCount) + '☆'.repeat(3 - starCount);
+            }
+            
+            startBtnEl.addEventListener('click', initGame);
+            restartBtn.addEventListener('click', initGame);
+        });
+    </script>
+</body>
+</html>
